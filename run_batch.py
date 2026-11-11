@@ -348,6 +348,57 @@ SOURCES = (
 )
 
 
+def active_sources() -> tuple[SourceConfig, ...]:
+    """Las fuentes que ESTE proceso debe correr, segun el entorno.
+
+    wdxtkg4jnf: kavak y deruedas bloquean por ASN la IP del VPS (las dos WAFs,
+    de proveedores distintos, devuelven 403 desde Contabo y 200 desde una IP
+    residencial - medido en vivo 2026-11-11, misma URL y mismo User-Agent al
+    mismo tiempo). Venian funcionando sin problema hasta el 2026-10-06, el dia
+    que el scraping se mudo de la notebook al VPS: no se rompio ningun
+    extractor, cambio la IP de salida.
+
+    Hasta que eso se resuelva de otra forma, esas dos corren desde una IP
+    residencial y el resto desde el VPS, asi que hace falta poder partir el
+    registro entre dos procesos:
+
+        SCRAPER_ONLY_SOURCES=kavak,deruedas   (la notebook)
+        SCRAPER_SKIP_SOURCES=kavak,deruedas   (el VPS)
+
+    Un slug desconocido es un ERROR, no se ignora. Un typo que silenciosamente
+    no corra ninguna fuente -- o que corra todas en los dos lados a la vez --
+    es exactamente el modo de falla que este proyecto ya se comio varias veces:
+    sin excepcion, sin log, y el sintoma aparece dias despues como dato que
+    falta.
+    """
+    known = {source.slug for source in SOURCES}
+
+    def parse(var_name: str) -> set[str]:
+        raw = os.environ.get(var_name, "")
+        slugs = {s.strip() for s in raw.split(",") if s.strip()}
+        unknown = slugs - known
+        if unknown:
+            raise SystemExit(
+                f"[run_batch] {var_name} nombra fuentes que no existen: "
+                f"{sorted(unknown)}. Conocidas: {sorted(known)}"
+            )
+        return slugs
+
+    only = parse("SCRAPER_ONLY_SOURCES")
+    skip = parse("SCRAPER_SKIP_SOURCES")
+
+    selected = tuple(
+        source for source in SOURCES
+        if (not only or source.slug in only) and source.slug not in skip
+    )
+    if not selected:
+        raise SystemExit(
+            "[run_batch] la combinacion de SCRAPER_ONLY_SOURCES/SCRAPER_SKIP_SOURCES "
+            "no deja ninguna fuente para correr - revisar el entorno"
+        )
+    return selected
+
+
 def fetch_discovered_marcas() -> list[str]:
     """GET /api/brands/discovered (car-tracker, wdxtkg35bb) - unico puente hacia
     Postgres en esta direccion, nunca una conexion directa a la DB desde aca.
@@ -621,8 +672,12 @@ def main() -> int:
     # escribe en su propio keyspace y en sus propios archivos de output, asi
     # que no comparten estado mutable.
     exit_code = 0
-    with ThreadPoolExecutor(max_workers=len(SOURCES), thread_name_prefix="source") as pool:
-        futures = {pool.submit(run_source, now, redis_client, source): source for source in SOURCES}
+    sources = active_sources()
+    # Se loguea siempre: cual de los dos procesos corrio que fuentes es la
+    # primera pregunta al diagnosticar dato faltante (ver active_sources()).
+    print(f"[run_batch] fuentes de esta corrida: {', '.join(s.slug for s in sources)}")
+    with ThreadPoolExecutor(max_workers=len(sources), thread_name_prefix="source") as pool:
+        futures = {pool.submit(run_source, now, redis_client, source): source for source in sources}
         for future in as_completed(futures):
             source = futures[future]
             # Una fuente caida (sitio bloqueando, formato cambiado, spider
