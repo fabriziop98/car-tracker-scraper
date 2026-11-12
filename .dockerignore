@@ -5,6 +5,12 @@ __pycache__/
 .scrapy/
 output/
 *.jsonl
+# wdxtkg4kvg: logs/ es un volumen montado donde el scheduler escribe en cada
+# tick. Sin excluirlo, `COPY . .` veia un contexto distinto en cada build, el
+# cache se invalidaba siempre y el deploy recreaba el scheduler aunque no
+# hubiera cambiado una linea de codigo.
+logs/
+*.log
 .env
 .git/
 .DS_Store
