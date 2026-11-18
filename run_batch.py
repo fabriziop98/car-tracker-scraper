@@ -82,7 +82,7 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -121,6 +121,54 @@ DETAIL_TIER_HOURS = 72
 REDIS_URL = os.environ.get("ANTIBLOCK_REDIS_URL", "redis://localhost:6379/0")
 
 OUTPUT_DIR = Path("output")
+
+# wdxtkg4qga: cuantos dias de output/ se conservan para forense.
+OUTPUT_RETENTION_DAYS = 3
+
+
+def _prune_output_dir(now: datetime) -> None:
+    """Borra los archivos de output/ de mas de OUTPUT_RETENTION_DAYS dias.
+
+    Cada corrida escribe su propio archivo con `-O output/...` y lo vuelve a
+    leer DENTRO de la misma corrida (_record_discovered, _dead_urls_from_jsonl).
+    Despues de eso nadie los lee: solo sirven para mirar una corrida con jq.
+    No tenian ninguna retencion, y eso no se noto por dos razones - en la
+    notebook el directorio se borraba solo cada tanto, y en el VPS nadie lo
+    estaba mirando. Medido el 2026-11-18 en produccion: 16.817 archivos y
+    11,54 GB acumulados desde el 2026-10-06 (el dia que el scraping se mudo
+    al VPS), ~270 MB/dia sin techo. Era el segundo consumidor de disco de
+    produccion detras del landing zone de HTML crudo, y la unica senal fue la
+    alerta de disco al 80% - que llega cuando ya casi no hay margen.
+
+    Al INICIO de la corrida y no al final: si el batch muere a mitad (una
+    fuente que cuelga, el contenedor que se va por OOM), la limpieza ya paso
+    igual. Best-effort a proposito: que no se pueda borrar un archivo no es
+    motivo para no scrapear.
+    """
+    if not OUTPUT_DIR.is_dir():
+        return
+
+    cutoff = (now - timedelta(days=OUTPUT_RETENTION_DAYS)).timestamp()
+    borrados = 0
+    liberados = 0
+    for path in sorted(OUTPUT_DIR.iterdir()):
+        try:
+            stat = path.stat()
+            if not path.is_file() or stat.st_mtime >= cutoff:
+                continue
+            path.unlink()
+        except OSError as exc:  # noqa: PERF203 - se reporta por archivo a proposito
+            print(f"[run_batch] output/: no pude borrar {path.name}, sigo: {exc!r}")
+            continue
+        borrados += 1
+        liberados += stat.st_size
+
+    if borrados:
+        print(
+            f"[run_batch] output/: {borrados} archivos de mas de "
+            f"{OUTPUT_RETENTION_DAYS} dias borrados "
+            f"({liberados / 1024 ** 3:.2f} GB liberados)"
+        )
 
 
 @dataclass(frozen=True)
@@ -648,6 +696,7 @@ def _run_source_locked(now: datetime, redis_client, source: SourceConfig) -> int
 
 def main() -> int:
     now = datetime.now(ART)
+    _prune_output_dir(now)
     redis_client = redis.Redis.from_url(REDIS_URL)
 
     # wdxtkg39qx: las fuentes corren EN PARALELO, una por thread.
