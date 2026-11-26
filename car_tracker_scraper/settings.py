@@ -85,6 +85,13 @@ ITEM_PIPELINES = {
 # historicas, eso es alcance nuevo, no lo que pide este ticket.
 IMAGES_STORE = os.environ.get("IMAGE_PHASH_STORE", "/tmp/car-tracker-image-phash")
 
+# wdxtkg4ucj: rescata el HTML de lo que no se pudo extraer, promoviendolo de
+# ephemeral/ (2 dias) a keep/ (90). Un solo punto de control en vez del camino
+# de fallo repetido en siete spiders de Detail - ver landing/promotion.py.
+SPIDER_MIDDLEWARES = {
+    "car_tracker_scraper.landing.promotion.LandingPromotionMiddleware": 500,
+}
+
 DOWNLOADER_MIDDLEWARES = {
     "car_tracker_scraper.antiblocking.middleware.AntiBlockingMiddleware": 350,
     # Prioridad mas baja que AntiBlockingMiddleware a proposito: tiene que
