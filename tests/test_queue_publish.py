@@ -147,6 +147,72 @@ def test_pipeline_publishes_only_detail_items(mock_pika_connection):
     assert body["schema_version"] == 1
 
 
+def test_pipeline_truncates_oversized_free_text_fields_before_publishing(mock_pika_connection):
+    """wdxtkg5254: title_raw/subtitle_raw/etc vienen del HTML crudo de la
+    fuente, sin ningun tope - una pagina anormal no puede inflar el mensaje
+    sin que nada lo note."""
+    _, _, channel = mock_pika_connection
+    pipeline = RabbitMQPublishPipeline()
+    pipeline.open_spider(_FakeSpider())
+
+    oversized_title = "x" * 5000
+    detail = ListingDetailItem(source="mercadolibre", source_listing_key="MLA1", title_raw=oversized_title)
+
+    pipeline.process_item(detail, _FakeSpider())
+
+    _, kwargs = channel.basic_publish.call_args
+    body = json.loads(kwargs["body"])
+    assert len(body["title_raw"]) == 2000
+    assert body["title_raw"] == oversized_title[:2000]
+
+
+def test_pipeline_leaves_a_normal_sized_title_untouched(mock_pika_connection):
+    _, _, channel = mock_pika_connection
+    pipeline = RabbitMQPublishPipeline()
+    pipeline.open_spider(_FakeSpider())
+
+    detail = ListingDetailItem(source="mercadolibre", source_listing_key="MLA1", title_raw="Fiat Palio 2020")
+
+    pipeline.process_item(detail, _FakeSpider())
+
+    _, kwargs = channel.basic_publish.call_args
+    body = json.loads(kwargs["body"])
+    assert body["title_raw"] == "Fiat Palio 2020"
+
+
+def test_pipeline_rejects_an_oversized_highlighted_specs_raw(mock_pika_connection):
+    """highlighted_specs_raw es una estructura variable por fuente - truncarla
+    a ciegas podria dejarla invalida para el extractor Java, asi que un
+    exceso de tamanio se rechaza entero en vez de cortarse a la mitad."""
+    _, _, channel = mock_pika_connection
+    pipeline = RabbitMQPublishPipeline()
+    pipeline.open_spider(_FakeSpider())
+
+    huge_specs = [{"key": f"attr{i}", "value": "y" * 200} for i in range(200)]
+    detail = ListingDetailItem(source="mercadolibre", source_listing_key="MLA1", highlighted_specs_raw=huge_specs)
+
+    pipeline.process_item(detail, _FakeSpider())
+
+    _, kwargs = channel.basic_publish.call_args
+    body = json.loads(kwargs["body"])
+    assert body["highlighted_specs_raw"] is None
+
+
+def test_pipeline_leaves_normal_sized_highlighted_specs_raw_untouched(mock_pika_connection):
+    _, _, channel = mock_pika_connection
+    pipeline = RabbitMQPublishPipeline()
+    pipeline.open_spider(_FakeSpider())
+
+    specs = [{"key": "Motor", "value": "1.4"}, {"key": "Transmision", "value": "Manual"}]
+    detail = ListingDetailItem(source="mercadolibre", source_listing_key="MLA1", highlighted_specs_raw=specs)
+
+    pipeline.process_item(detail, _FakeSpider())
+
+    _, kwargs = channel.basic_publish.call_args
+    body = json.loads(kwargs["body"])
+    assert body["highlighted_specs_raw"] == specs
+
+
 def test_pipeline_starts_and_stops_keepalive_loop(mock_pika_connection):
     """wdxtkg3rpn: sin esto, un hueco largo sin items (circuit breaker
     abierto) deja pika.BlockingConnection sin tocar y RabbitMQ la mata por
