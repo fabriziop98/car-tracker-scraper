@@ -21,7 +21,12 @@ import pytest
 
 from car_tracker_scraper.items import ListingDetailItem, ListingSummaryItem
 from car_tracker_scraper.queue_publish.pipeline import RabbitMQPublishPipeline
-from car_tracker_scraper.queue_publish.publisher import EXCHANGE, ROUTING_KEY_OBSERVED, ListingsQueuePublisher
+from car_tracker_scraper.queue_publish.publisher import (
+    EXCHANGE,
+    ROUTING_KEY_OBSERVED,
+    ListingsQueuePublisher,
+    publisher_from_env,
+)
 
 
 class _FakeSpider:
@@ -29,7 +34,12 @@ class _FakeSpider:
 
 
 @pytest.fixture
-def mock_pika_connection():
+def mock_pika_connection(monkeypatch):
+    # wdxtkg5255: publisher_from_env ya no cae a un fallback hardcodeado si
+    # falta RABBITMQ_URL (fallaba explicito a proposito) - los tests que
+    # pasan por RabbitMQPublishPipeline.open_spider() necesitan la variable
+    # seteada, aunque la conexion en si este mockeada mas abajo.
+    monkeypatch.setenv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/%2F")
     with patch("car_tracker_scraper.queue_publish.publisher.pika.BlockingConnection") as connection_cls:
         connection = MagicMock()
         channel = MagicMock()
@@ -125,6 +135,15 @@ def test_close_closes_open_connection(mock_pika_connection):
     publisher.close()
 
     connection.close.assert_called_once()
+
+
+def test_publisher_from_env_falla_explicito_sin_rabbitmq_url(monkeypatch):
+    """wdxtkg5255: antes caia a 'amqp://guest:guest@localhost:5672/%2F'
+    (credencial hardcodeada) si faltaba la variable - ahora falla explicito."""
+    monkeypatch.delenv("RABBITMQ_URL", raising=False)
+
+    with pytest.raises(RuntimeError, match="RABBITMQ_URL"):
+        publisher_from_env()
 
 
 def test_pipeline_publishes_only_detail_items(mock_pika_connection):

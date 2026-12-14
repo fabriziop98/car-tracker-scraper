@@ -163,10 +163,20 @@ class LandingZoneStorage:
         return target
 
 
+def _required_env(name: str) -> str:
+    """wdxtkg5255: sin esto, una env var faltante caia a una credencial vieja
+    hardcodeada (ya rotada, inerte hoy) en vez de fallar explicito - una
+    password en el codigo sin necesidad, aunque no sea explotable ahora."""
+    value = os.environ.get(name)
+    if not value:
+        raise RuntimeError(f"Falta la variable de entorno {name} - no hay fallback valido para esto")
+    return value
+
+
 def storage_from_env() -> LandingZoneStorage:
     return LandingZoneStorage(
         endpoint_url=os.environ.get("LANDING_S3_ENDPOINT_URL") or None,
-        access_key=os.environ.get("LANDING_S3_ACCESS_KEY", "car_tracker"),
-        secret_key=os.environ.get("LANDING_S3_SECRET_KEY", "car_tracker_minio"),
+        access_key=_required_env("LANDING_S3_ACCESS_KEY"),
+        secret_key=_required_env("LANDING_S3_SECRET_KEY"),
         bucket=os.environ.get("LANDING_S3_BUCKET", "car-tracker-raw"),
     )

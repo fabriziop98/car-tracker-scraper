@@ -21,6 +21,7 @@ from car_tracker_scraper.landing.storage import (
     TIERS,
     LandingZoneStorage,
     sample_pct_from_env,
+    storage_from_env,
     tier_for_url,
 )
 from car_tracker_scraper.version import PARSER_VERSION
@@ -388,3 +389,28 @@ def test_el_techo_acota_las_promociones_y_lo_dice(moto_s3):
 
 def test_el_techo_tiene_un_default_acotado():
     assert DEFAULT_MAX_PROMOTIONS_PER_RUN == 50
+
+
+def test_storage_from_env_falla_explicito_sin_credenciales(monkeypatch):
+    """wdxtkg5255: antes caia a credenciales viejas hardcodeadas
+    ('car_tracker'/'car_tracker_minio', ya rotadas) si faltaba la env var -
+    ahora falla explicito en vez de arrancar con una password en el codigo."""
+    monkeypatch.delenv("LANDING_S3_ACCESS_KEY", raising=False)
+    monkeypatch.delenv("LANDING_S3_SECRET_KEY", raising=False)
+
+    with pytest.raises(RuntimeError, match="LANDING_S3_ACCESS_KEY"):
+        storage_from_env()
+
+
+def test_storage_from_env_funciona_con_las_credenciales_reales_seteadas(moto_s3, monkeypatch):
+    # moto_s3 mockea el endpoint "real" de AWS que boto3 arma solo cuando no
+    # se le pasa endpoint_url - sin esto, _ensure_bucket() intentaria conectar
+    # de verdad contra AWS.
+    monkeypatch.delenv("LANDING_S3_ENDPOINT_URL", raising=False)
+    monkeypatch.setenv("LANDING_S3_ACCESS_KEY", "real-key")
+    monkeypatch.setenv("LANDING_S3_SECRET_KEY", "real-secret")
+    monkeypatch.setenv("LANDING_S3_BUCKET", "car-tracker-raw")
+
+    storage = storage_from_env()
+
+    assert storage.bucket == "car-tracker-raw"

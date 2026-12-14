@@ -6,6 +6,11 @@
 # (el build no copia ningun .env real, ver .dockerignore).
 set -euo pipefail
 printenv | grep -Ev '^(HOME|PATH|PWD|SHLVL|_)=' > /app/.env
+# wdxtkg5255: vuelca credenciales reales (RABBITMQ_URL con password,
+# TELEGRAM_BOT_TOKEN, LANDING_S3_SECRET_KEY) a texto plano - sin esto queda
+# con los permisos default (644), legible por cualquiera con acceso al
+# filesystem del contenedor (backup de imagen, volumen, docker cp).
+chmod 600 /app/.env
 
 mkdir -p /app/logs
 touch /app/logs/batch.log

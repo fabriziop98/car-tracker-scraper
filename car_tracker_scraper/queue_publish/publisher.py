@@ -105,6 +105,10 @@ class ListingsQueuePublisher:
 
 
 def publisher_from_env() -> ListingsQueuePublisher:
-    return ListingsQueuePublisher(
-        url=os.environ.get("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/%2F"),
-    )
+    # wdxtkg5255: el fallback anterior ("amqp://guest:guest@localhost:5672/%2F")
+    # era una credencial hardcodeada sin necesidad - falla explicito en vez de
+    # caer a eso en silencio si falta la variable real.
+    url = os.environ.get("RABBITMQ_URL")
+    if not url:
+        raise RuntimeError("Falta la variable de entorno RABBITMQ_URL - no hay fallback valido para esto")
+    return ListingsQueuePublisher(url=url)
