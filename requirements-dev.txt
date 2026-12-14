@@ -1,0 +1,6 @@
+# wdxtkg521m: escaneo de CVEs conocidas en requirements.txt. No corre en
+# ningun CI todavia (no hay CI en este repo) - alcanza con que exista y se
+# pueda correr a mano:
+#   pip install -r requirements-dev.txt
+#   pip-audit -r requirements.txt
+pip-audit
