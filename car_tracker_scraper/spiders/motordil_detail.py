@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 
 
 from car_tracker_scraper.extraction.common import extract_json_ld
-from car_tracker_scraper.extraction.motordil import extract_rsc_payload, iter_objects_with_key
+from car_tracker_scraper.extraction.motordil import extract_rsc_payload, iter_objects_with_key, main_image_url
 from car_tracker_scraper.spiders.base import BaseDetailSpider, landing_meta
 from car_tracker_scraper.items import ListingDetailItem
 
@@ -70,6 +70,7 @@ class MotordilDetailSpider(BaseDetailSpider):
             year_raw=pub.get("year"),
             km=pub.get("odometer"),
             title_raw=pub.get("shortDescription"),
+            main_image_url=main_image_url(pub),
             color=pub.get("color"),
             fuel_type_raw=details.get("fuelType"),
             number_of_doors=details.get("doorCount"),

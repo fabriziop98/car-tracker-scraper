@@ -70,6 +70,20 @@ def iter_objects_with_key(payload: str, key: str) -> Iterator[dict]:
             yield value
 
 
+def main_image_url(publication: dict) -> str | None:
+    """wdxtkg3hjp: dedup Nivel 2 por hash perceptual (wdxtkg348c). `media` es
+    una lista de `{mediaType, uri}` - se toma la primera con mediaType PHOTO,
+    mismo orden en que el fixture real trae los `<link rel="preload">` de
+    imagen (confirmado: la primera entrada de `media` coincide con el primer
+    preload del documento, que es la foto de portada). Hosteadas en
+    assets.motordil.com, mismo host base que motordil.com - no hace falta
+    sumar nada a `allowed_domains`."""
+    for item in publication.get("media") or []:
+        if item.get("mediaType") == "PHOTO" and item.get("uri"):
+            return item["uri"]
+    return None
+
+
 def detail_path(listing: dict) -> str | None:
     """Path de la ficha de un aviso de /results.
 

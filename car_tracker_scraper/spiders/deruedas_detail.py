@@ -124,6 +124,7 @@ class DeruedasDetailSpider(BaseDetailSpider):
             year_raw=parse_year(prop(vehicle, "modelDate")),
             km=parse_km(prop(vehicle, "mileageFromOdometer")),
             title_raw=prop(vehicle, "name"),
+            main_image_url=prop(vehicle, "image"),  # wdxtkg3hjp: mismo host que la ficha, sin CDN aparte
             color=None,
             fuel_type_raw=None,  # la ficha no lo expone; la grilla si (fuelType)
             number_of_doors=None,

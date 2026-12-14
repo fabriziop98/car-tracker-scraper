@@ -228,6 +228,11 @@ def test_detail_extracts_the_structured_catalog_fields():
     assert item["version_raw"] == "2.2 JTS"
     assert item["year_raw"] == 2010
     assert item["km"] == 32000
+    # wdxtkg3hjp: primera entrada de `media` con mediaType PHOTO - foto de portada.
+    assert item["main_image_url"] == (
+        "https://assets.motordil.com/compressed/6a80ddd74fe156c81a49642d/"
+        "27bb2372-8f26-4cce-8df7-2ddb782b3eb8"
+    )
 
 
 def test_detail_extracts_price_condition_and_seller():

@@ -19,6 +19,7 @@ from car_tracker_scraper.extraction.v6 import (
     detail_path,
     flatten_specs,
     is_zero_km,
+    main_image_url,
     resolve_currency,
     slugify,
 )
@@ -184,6 +185,28 @@ def test_detail_extracts_structured_fields_and_specs():
     assert item["price_currency"] == "USD"
     assert item["transmission_raw"] == "MT"
     assert item["province_raw"] == "Santa Fe"
+    # wdxtkg3hjp: cover750 (mayor resolucion) sobre cover250.
+    assert item["main_image_url"] == _car(PEUGEOT_208)["cover750"]["url"]
+
+
+def test_main_image_url_prefers_cover750_over_cover250():
+    car = {"cover750": {"url": "https://example/750.webp"}, "cover250": {"url": "https://example/250.webp"}}
+    assert main_image_url(car) == "https://example/750.webp"
+
+
+def test_main_image_url_falls_back_to_cover250_without_cover750():
+    car = {"cover250": {"url": "https://example/250.webp"}}
+    assert main_image_url(car) == "https://example/250.webp"
+
+
+def test_main_image_url_is_none_without_any_cover():
+    assert main_image_url({}) is None
+
+
+def test_v6_detail_spider_declares_firebase_storage_as_an_allowed_domain():
+    # wdxtkg3hjp: sin esto, OffsiteMiddleware bloquea la descarga de la
+    # imagen en silencio - mismo bug real que ya paso con MercadoLibre.
+    assert "firebasestorage.googleapis.com" in V6DetailSpider.allowed_domains
 
 
 def test_detail_marks_a_uid_missing_from_the_catalog_as_dead():

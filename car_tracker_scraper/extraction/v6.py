@@ -82,6 +82,23 @@ def resolve_currency(car: dict) -> str | None:
     return history[0].get("currency")
 
 
+def main_image_url(car: dict) -> str | None:
+    """wdxtkg3hjp: dedup Nivel 2 por hash perceptual (wdxtkg348c) necesita
+    una foto principal - V6 no tiene un campo `image`/`cover` plano, son dos
+    resoluciones (`cover250`/`cover750`) cada una un objeto `{url, rotation}`.
+    Se prefiere la de mayor resolucion (750) por la misma razon que ML: mas
+    detalle da un hash perceptual mas discriminativo. Hosteadas en Firebase
+    Storage (firebasestorage.googleapis.com), un host distinto del backend
+    de la API - tiene que estar en `allowed_domains` del spider o
+    OffsiteMiddleware bloquea la descarga en silencio (mismo bug real que ya
+    paso con ML)."""
+    for key in ("cover750", "cover250"):
+        cover = car.get(key)
+        if cover and cover.get("url"):
+            return cover["url"]
+    return None
+
+
 def title(car: dict) -> str | None:
     """V6 no expone un titulo libre en el JSON - se compone solo para tener
     algo legible en el .jsonl de salida y en los logs, mismo criterio que

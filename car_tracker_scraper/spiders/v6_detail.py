@@ -23,6 +23,7 @@ from car_tracker_scraper.extraction.v6 import (
     agency_seller,
     flatten_specs,
     is_zero_km,
+    main_image_url,
     resolve_currency,
     title,
 )
@@ -42,7 +43,11 @@ def uid_from_url(url: str) -> str | None:
 
 class V6DetailSpider(scrapy.Spider):
     name = "v6_detail"
-    allowed_domains = ["autoprecios-api.onrender.com"]
+    # wdxtkg3hjp: firebasestorage.googleapis.com hostea las fotos (campo
+    # cover250/cover750) en un host distinto del backend de la API - sin
+    # declararlo, OffsiteMiddleware bloquea la descarga de la imagen en
+    # silencio (mismo bug real que ya paso con MercadoLibre).
+    allowed_domains = ["autoprecios-api.onrender.com", "firebasestorage.googleapis.com"]
 
     # wdxtkg30nk: mismo criterio que BaseDetailSpider, aunque no se herede de
     # ella - un unico request en esta corrida, pero mantiene la persona
@@ -100,6 +105,7 @@ class V6DetailSpider(scrapy.Spider):
                 year_raw=car.get("year"),
                 km=car.get("kilometers"),
                 title_raw=title(car),
+                main_image_url=main_image_url(car),
                 color=None,  # V6 no expone color en ningun campo confirmado
                 fuel_type_raw=mecanica.get("combustible"),
                 number_of_doors=carroceria.get("cantidad_puertas"),

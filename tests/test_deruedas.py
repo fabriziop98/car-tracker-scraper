@@ -228,6 +228,8 @@ def test_detail_extracts_catalog_fields_and_published_price():
     assert item["province_raw"] == "Córdoba"
     assert item["seller_id"] == "294391"
     assert item["seller_type"] == "car_dealer"
+    # wdxtkg3hjp: itemprop=image del microdata, mismo host que la ficha.
+    assert item["main_image_url"] == "https://www.deruedas.com.ar/images/autos/Audi-Q5-2014/802/802906_1_im.jpg"
 
 
 def test_detail_version_is_recovered_from_the_description_text():
